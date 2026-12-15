@@ -6,6 +6,7 @@ em ambientes com poucos recursos, ex: Termux num celular).
 """
 import logging
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -19,7 +20,27 @@ from .routers.markets import router as markets_router
 
 log = logging.getLogger("api")
 
-app = FastAPI(title="Trader Crypto — Dashboard API")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Sobe o scheduler no início do app e o desliga ao encerrar (substitui os
+    antigos `@app.on_event`, obsoletos no FastAPI). Só roda quando o servidor
+    inicia de verdade; `TestClient` sem `with` não dispara."""
+    if not api_key_configured():
+        log.warning(
+            "DASHBOARD_API_KEY não definida: POST /api/markets/*/scan está aberto a quem "
+            "alcançar a porta. Defina a variável no .env se expuser o servidor na rede."
+        )
+    cfg = load_news_config()
+    scheduler.start(cfg)
+    try:
+        yield
+    finally:
+        scheduler.stop()
+
+
+app = FastAPI(title="Trader Crypto — Dashboard API", lifespan=lifespan)
 
 _allowed_origins = [
     origin.strip()
@@ -34,22 +55,6 @@ app.add_middleware(
 )
 
 app.include_router(markets_router)
-
-
-@app.on_event("startup")
-def on_startup() -> None:
-    if not api_key_configured():
-        log.warning(
-            "DASHBOARD_API_KEY não definida: POST /api/markets/*/scan está aberto a quem "
-            "alcançar a porta. Defina a variável no .env se expuser o servidor na rede."
-        )
-    cfg = load_news_config()
-    scheduler.start(cfg)
-
-
-@app.on_event("shutdown")
-def on_shutdown() -> None:
-    scheduler.stop()
 
 
 _frontend_dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
