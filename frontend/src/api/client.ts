@@ -1,6 +1,7 @@
 import type { MarketInfo, Opportunity, Quote, ScanResult, StatusResponse } from '../types'
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000').replace(/\/$/, '')
+const API_KEY = (import.meta.env.VITE_DASHBOARD_API_KEY ?? '') as string
 
 async function getJSON<T>(path: string): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`)
@@ -11,7 +12,9 @@ async function getJSON<T>(path: string): Promise<T> {
 }
 
 async function postJSON<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, { method: 'POST' })
+  const headers: Record<string, string> = {}
+  if (API_KEY) headers['X-API-Key'] = API_KEY
+  const res = await fetch(`${BASE_URL}${path}`, { method: 'POST', headers })
   if (!res.ok) {
     throw new Error(`Falha ao chamar ${path}: ${res.status} ${res.statusText}`)
   }

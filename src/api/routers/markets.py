@@ -1,7 +1,8 @@
 """Endpoints REST consumidos pelo dashboard web."""
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from .. import status as api_status
+from ..auth import require_api_key
 from ...config import load_news_config
 from ...markets import MARKETS
 from ...watchlists import WATCHLISTS
@@ -45,7 +46,7 @@ def market_quotes(market: str):
         raise HTTPException(status_code=502, detail=f"Falha ao buscar cotações: {exc}")
 
 
-@router.post("/markets/{market}/scan")
+@router.post("/markets/{market}/scan", dependencies=[Depends(require_api_key)])
 def trigger_scan(market: str):
     """Dispara um ciclo de análise agora, fora do agendamento — consome a API
     da Groq como qualquer ciclo normal (não é gratuito nem instantâneo)."""

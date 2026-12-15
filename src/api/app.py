@@ -4,6 +4,7 @@ no startup, expõe os endpoints REST e, se existir um build do frontend
 cobre backend + frontend, sem precisar de Node/Nginx separado (útil pra rodar
 em ambientes com poucos recursos, ex: Termux num celular).
 """
+import logging
 import os
 from pathlib import Path
 
@@ -13,7 +14,10 @@ from fastapi.staticfiles import StaticFiles
 
 from .. import scheduler
 from ..config import load_news_config
+from .auth import api_key_configured
 from .routers.markets import router as markets_router
+
+log = logging.getLogger("api")
 
 app = FastAPI(title="Trader Crypto — Dashboard API")
 
@@ -26,7 +30,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
     allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_headers=["*"],  # inclui X-API-Key
 )
 
 app.include_router(markets_router)
@@ -34,6 +38,11 @@ app.include_router(markets_router)
 
 @app.on_event("startup")
 def on_startup() -> None:
+    if not api_key_configured():
+        log.warning(
+            "DASHBOARD_API_KEY não definida: POST /api/markets/*/scan está aberto a quem "
+            "alcançar a porta. Defina a variável no .env se expuser o servidor na rede."
+        )
     cfg = load_news_config()
     scheduler.start(cfg)
 

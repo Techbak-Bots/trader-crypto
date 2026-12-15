@@ -271,8 +271,8 @@ no futuro resolve isso sem tocar no resto da arquitetura.
 - `src/strategy.py` — regra de detecção de tendência (variação de preço + spike de volume).
 - `src/scanner.py` — laço principal do scanner de tendência.
 - `src/telegram_notifier.py` — envio de alertas via Bot API do Telegram.
-- `src/state.py` — cache local em JSON (idade de listagem e cooldown) usado só pelo
-  scanner de tendência.
+- `src/state.py` — cache local em JSON (idade de listagem e cooldown, gravado de forma
+  atômica) usado só pelo scanner de tendência.
 - `src/groq_client.py` — cliente da API da Groq (`/openai/v1/chat/completions`,
   gpt-oss com `browser_search`), agnóstico de mercado.
 - `src/markets.py` — perfis de mercado (`MarketProfile`) para cripto e B3: o que pedir
@@ -287,10 +287,32 @@ no futuro resolve isso sem tocar no resto da arquitetura.
 - `src/schedule.py` — valida `run_at`/`days` e calcula a janela de notícias de cada ciclo.
 - `src/scheduler.py` — agenda o `scan_once` de cada mercado dentro do processo do
   dashboard (usado só por `server.py`, não pelos loops de `news_main.py`/`main.py`).
-- `src/api/` — app FastAPI (`app.py`) e endpoints REST (`routers/markets.py`)
-  consumidos pelo dashboard.
+- `src/api/` — app FastAPI (`app.py`), endpoints REST (`routers/markets.py`)
+  consumidos pelo dashboard e proteção opcional por chave (`auth.py`).
 - `server.py` — entrypoint do backend do dashboard (API + scheduler).
 - `frontend/` — dashboard web (Vite + React + TypeScript + Tailwind).
+- `tests/` — testes automatizados (pytest) das regras de tendência, agendamento,
+  parsing das respostas do modelo, cooldown e autenticação da API.
+
+## Segurança do dashboard
+
+O botão "Atualizar agora" chama `POST /api/markets/{mercado}/scan`, que gasta cota
+paga da Groq. Por isso:
+
+- `server.py` escuta em `127.0.0.1` por padrão. Para expor na rede (ngrok, VPS,
+  Termux acessado de outro aparelho) use `HOST=0.0.0.0`.
+- Ao expor, defina `DASHBOARD_API_KEY` no `.env` (e `VITE_DASHBOARD_API_KEY` com o mesmo
+  valor no build do frontend). O endpoint passa a exigir o cabeçalho `X-API-Key`.
+  Sem a variável ele continua aberto e o servidor registra um aviso na inicialização.
+  Como o valor de `VITE_*` vai para o JavaScript público, isso barra acessos casuais;
+  não é um segredo forte.
+
+## Testes
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest
+```
 
 ## Aviso
 
