@@ -5,7 +5,6 @@ import time
 DATA_DIR = "data"
 LISTINGS_FILE = os.path.join(DATA_DIR, "listing_ages.json")
 COOLDOWN_FILE = os.path.join(DATA_DIR, "cooldowns.json")
-NEWS_COOLDOWN_FILE = os.path.join(DATA_DIR, "news_cooldowns.json")
 
 
 def _load(path: str) -> dict:
@@ -16,9 +15,13 @@ def _load(path: str) -> dict:
 
 
 def _save(path: str, data: dict) -> None:
+    """Grava num arquivo temporário e troca pelo definitivo (os.replace é
+    atômico): uma queda no meio da escrita não deixa o JSON pela metade."""
     os.makedirs(DATA_DIR, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f)
+    os.replace(tmp, path)
 
 
 def load_listing_times() -> dict[str, int]:
@@ -46,16 +49,3 @@ def mark_alerted(symbol: str) -> None:
     cooldowns[symbol] = time.time()
     _save(COOLDOWN_FILE, cooldowns)
 
-
-def is_news_on_cooldown(asset: str, cooldown_hours: float) -> bool:
-    cooldowns = _load(NEWS_COOLDOWN_FILE)
-    last = cooldowns.get(asset)
-    if last is None:
-        return False
-    return (time.time() - last) < cooldown_hours * 3600
-
-
-def mark_news_alerted(asset: str) -> None:
-    cooldowns = _load(NEWS_COOLDOWN_FILE)
-    cooldowns[asset] = time.time()
-    _save(NEWS_COOLDOWN_FILE, cooldowns)
