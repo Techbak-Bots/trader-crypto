@@ -44,3 +44,17 @@ def test_api_key_configured(monkeypatch):
     assert auth.api_key_configured() is False
     monkeypatch.setenv("DASHBOARD_API_KEY", "x")
     assert auth.api_key_configured() is True
+
+
+def test_lifespan_sobe_e_desliga_o_scheduler(monkeypatch):
+    chamadas = []
+    from src.api import app as app_module
+
+    monkeypatch.setattr(app_module, "load_news_config", lambda: _Cfg())
+    monkeypatch.setattr(app_module.scheduler, "start", lambda cfg: chamadas.append("start"))
+    monkeypatch.setattr(app_module.scheduler, "stop", lambda: chamadas.append("stop"))
+
+    with TestClient(app_module.app) as c:
+        assert chamadas == ["start"]
+        assert c.get("/api/markets").status_code == 200
+    assert chamadas == ["start", "stop"]
