@@ -108,6 +108,13 @@ git pull                  # pega o build mais recente do frontend
 python server.py          # dashboard completo em http://localhost:8000 (ou $PORT)
 ```
 
+> **Segurança:** a API não tem autenticação e, por padrão, escuta em todas as
+> interfaces (`HOST=0.0.0.0`, útil para abrir pelo IP do celular na mesma Wi-Fi).
+> Num servidor com IP público (VPS) rode com `HOST=127.0.0.1` e acesse por túnel SSH:
+> `ssh -L 8000:127.0.0.1:8000 usuario@servidor` e abra `http://localhost:8000`.
+> Quem alcança a porta consegue disparar `POST /api/markets/{market}/scan`, que
+> gasta a cota da Groq.
+
 Se você mudar algo no frontend, regenere o build antes de commitar:
 
 ```bash
